@@ -1,8 +1,9 @@
 import { McpServer } from '@modelcontextprotocol/server'
+import { file } from 'bun'
 import { z } from 'zod'
 import { PathSandbox } from './utils/path-sandbox'
 import { db } from './utils/db'
-import { sourcePath } from './utils/env'
+import { assetsPath, sourcePath, sourceProvenancePath, versionPath } from './utils/env'
 import { searchSource } from './tools/search-source'
 import { readFile } from './tools/read-file'
 import { listDirectory } from './tools/list-directory'
@@ -12,7 +13,7 @@ import { readCsharpSymbol } from './tools/read-csharp-symbol'
 
 const name = 'rimsage'
 const version = '1.1.1'
-const sandbox = new PathSandbox('dist/assets')
+const sandbox = new PathSandbox(assetsPath)
 
 export function createServer() {
   const server = new McpServer({ name, version })
@@ -21,6 +22,21 @@ export function createServer() {
 }
 
 function registerTools(server: McpServer) {
+  server.registerTool(
+    'get_source_provenance',
+    { description: 'Report the game version of imported XML and the declared version and assembly hash of the imported C# snapshot.' },
+    async () => {
+      const defsVersion = file(versionPath)
+      const sourceProvenance = file(sourceProvenancePath)
+      const data = {
+        defsGameVersion: await defsVersion.exists() ? (await defsVersion.text()).trim() : null,
+        csharpOrigin: await sourceProvenance.exists() ? await sourceProvenance.json() : null,
+        scope: 'Local snapshots. Def XML describes installed game files before runtime mod patches.',
+      }
+      return { content: [{ type: 'text', text: JSON.stringify(data) }], structuredContent: data }
+    },
+  )
+
   // tool: search
   server.registerTool(
     'search_source',

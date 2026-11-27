@@ -14,6 +14,7 @@ The server provides these tools:
 - `search_defs` - Search through RimWorld Defs
 - `get_def_details` - Get raw or merged RimWorld Def XML
 - `read_csharp_symbol` - Read a C# type or method definition
+- `get_source_provenance` - Check the imported game version and declared C# assembly SHA-256
 
 ## Quick Start
 
@@ -50,11 +51,18 @@ bun install
 
 ```sh
 bun run import:defs /path/to/your/rimworld/root/path
-bun run import:csharp /path/to/decompiled/source/root/path
+bun run import:csharp /path/to/decompiled/source/root/path /path/to/Assembly-CSharp.dll /path/to/Version.txt
 bun run build
 ```
 
 You'll need local RimWorld files and a decompiled C# project, which is allowed under the [RimWorld EULA](https://rimworldgame.com/eula).
+
+Pass the assembly you used to produce the C# tree and its matching version
+file. The one-argument C# import still works and reports unknown provenance.
+Rebuild after imports. The checked-in server can be started from any working
+directory using the absolute path to `src/stdio.ts`; local indexes live in
+`dist`. Treat the XML as installed content before runtime mod patches. Use a
+live game's definition lookup for loaded values.
 
 5. Add this MCP server
 

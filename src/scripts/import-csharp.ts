@@ -1,15 +1,22 @@
-import { argv, Glob, file, write } from 'bun'
+import { argv, CryptoHasher, Glob, file, write } from 'bun'
 import { rm } from 'node:fs/promises'
 import { resolve, sep, join } from 'node:path'
-import { sourcePath } from '../utils/env'
+import { sourcePath, sourceProvenancePath } from '../utils/env'
 import { formatCount, formatDuration } from '../utils/format'
 
-const path = argv.at(2)
+const [, , path, assemblyPath, gameVersionPath] = argv
 
-if (!path) {
-  console.error('Usage: bun run import:csharp <path>')
+if (!path || Boolean(assemblyPath) !== Boolean(gameVersionPath)) {
+  console.error('Usage: bun run import:csharp <source-dir> [assembly-dll game-Version.txt]')
   process.exit(1)
 }
+
+const provenance = assemblyPath && gameVersionPath
+  ? {
+      gameVersion: (await file(gameVersionPath).text()).trim(),
+      inputAssemblySha256: new CryptoHasher('sha256').update(await file(assemblyPath).arrayBuffer()).digest('hex'),
+    }
+  : null
 
 const startedAt = performance.now()
 const root = resolve(path)
@@ -30,6 +37,7 @@ if (paths.length === 0) {
 }
 
 // Imports are snapshots: clear the destination so removed files cannot linger.
+await rm(sourceProvenancePath, { force: true })
 await rm(sourcePath, { recursive: true, force: true })
 
 const CONCURRENCY = 32
@@ -44,6 +52,10 @@ for (let i = 0; i < paths.length; i += CONCURRENCY) {
       return write(join(sourcePath, partPath), file(join(root, relativePath)))
     }),
   )
+}
+
+if (provenance) {
+  await write(sourceProvenancePath, JSON.stringify(provenance))
 }
 
 console.log(
